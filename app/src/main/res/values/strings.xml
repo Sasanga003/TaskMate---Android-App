@@ -1,0 +1,8 @@
+<resources>
+    <string name="app_name">TaskMate</string>
+    <string name="tagline">GET THINGS DONE</string>
+    <string name="login_title">Welcome Back</string>
+    <string name="login_sub">Sign in to your account to continue</string>
+    <string name="signup_title">Create account</string>
+    <string name="signup_sub">Join TaskMate and start getting things done</string>
+</resources>

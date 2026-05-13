@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+
+    <!-- Base theme -->
+    <style name="Base.Theme.TaskMate" parent="Theme.Material3.DayNight.NoActionBar">
+        <item name="colorPrimary">#2196F3</item>
+
+        <!-- Use colorSecondary instead of colorSecondaryContainer to avoid linking errors -->
+        <item name="colorSecondary">#0D47A1</item>
+        <item name="colorOnSecondary">#FFFFFF</item>
+
+        <!-- These are safer alternatives -->
+        <item name="colorContainer">#0D47A1</item>
+    </style>
+</resources>
