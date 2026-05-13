@@ -4,6 +4,7 @@ import android.app.AlertDialog;
 import android.content.Intent;
 import android.graphics.Typeface;
 import android.os.Bundle;
+import android.text.InputType;
 import android.view.Gravity;
 import android.widget.EditText;
 import android.widget.ImageView;
@@ -13,6 +14,8 @@ import android.widget.Toast;
 
 import androidx.appcompat.app.AppCompatActivity;
 
+import com.google.firebase.auth.AuthCredential;
+import com.google.firebase.auth.EmailAuthProvider;
 import com.google.firebase.auth.FirebaseAuth;
 import com.google.firebase.auth.FirebaseUser;
 import com.google.firebase.firestore.FirebaseFirestore;
@@ -74,7 +77,6 @@ public class ProfileActivity extends AppCompatActivity {
                 .document(user.getUid())
                 .get()
                 .addOnSuccessListener(documentSnapshot -> {
-
                     if (documentSnapshot.exists()) {
                         String username = documentSnapshot.getString("username");
 
@@ -83,7 +85,6 @@ public class ProfileActivity extends AppCompatActivity {
                         } else {
                             setUsernameUI("User");
                         }
-
                     } else {
                         Map<String, Object> userMap = new HashMap<>();
                         userMap.put("username", "User");
@@ -131,6 +132,7 @@ public class ProfileActivity extends AppCompatActivity {
         ImageView icon = new ImageView(this);
         icon.setImageResource(R.drawable.ic_edit);
         icon.setColorFilter(0xFF1A56DB);
+
         LinearLayout.LayoutParams iconParams = new LinearLayout.LayoutParams(50, 50);
         iconParams.setMargins(0, 0, 16, 0);
         icon.setLayoutParams(iconParams);
@@ -188,6 +190,7 @@ public class ProfileActivity extends AppCompatActivity {
         EditText etEmail = new EditText(this);
         etEmail.setText(currentEmail);
         etEmail.setTextSize(14);
+        etEmail.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_VARIATION_EMAIL_ADDRESS);
         etEmail.setBackground(getResources().getDrawable(
                 R.drawable.input_border_top_bottom, null));
         etEmail.setPadding(24, 0, 24, 0);
@@ -270,6 +273,11 @@ public class ProfileActivity extends AppCompatActivity {
 
             String oldEmail = currentUser.getEmail();
 
+            if (oldEmail == null) {
+                Toast.makeText(ProfileActivity.this, "Current email not found", Toast.LENGTH_SHORT).show();
+                return;
+            }
+
             Map<String, Object> userMap = new HashMap<>();
             userMap.put("username", username);
             userMap.put("email", oldEmail);
@@ -281,7 +289,7 @@ public class ProfileActivity extends AppCompatActivity {
 
                         setUsernameUI(username);
 
-                        if (oldEmail != null && oldEmail.equals(email)) {
+                        if (oldEmail.equals(email)) {
                             Toast.makeText(
                                     ProfileActivity.this,
                                     "Username updated successfully",
@@ -291,35 +299,8 @@ public class ProfileActivity extends AppCompatActivity {
                             dialog.dismiss();
 
                         } else {
-                            currentUser.verifyBeforeUpdateEmail(email)
-                                    .addOnCompleteListener(task -> {
-                                        if (task.isSuccessful()) {
-
-                                            Toast.makeText(
-                                                    ProfileActivity.this,
-                                                    "Verification link sent. Please verify your new email and login again.",
-                                                    Toast.LENGTH_LONG
-                                            ).show();
-
-                                            dialog.dismiss();
-
-                                            auth.signOut();
-
-                                            Intent intent = new Intent(ProfileActivity.this, LoginActivity.class);
-                                            intent.setFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TASK);
-                                            startActivity(intent);
-                                            finish();
-
-                                        } else {
-                                            Toast.makeText(
-                                                    ProfileActivity.this,
-                                                    task.getException() != null
-                                                            ? task.getException().getMessage()
-                                                            : "Email update failed",
-                                                    Toast.LENGTH_LONG
-                                            ).show();
-                                        }
-                                    });
+                            dialog.dismiss();
+                            showPasswordConfirmDialog(currentUser, oldEmail, email);
                         }
                     })
                     .addOnFailureListener(e ->
@@ -342,6 +323,166 @@ public class ProfileActivity extends AppCompatActivity {
             params.width = (int) (312 * density);
 
             dialog.getWindow().setAttributes(params);
+        }
+    }
+
+    void showPasswordConfirmDialog(FirebaseUser currentUser, String oldEmail, String newEmail) {
+
+        LinearLayout layout = new LinearLayout(this);
+        layout.setOrientation(LinearLayout.VERTICAL);
+        layout.setBackgroundResource(R.drawable.card_white);
+        layout.setPadding(48, 48, 48, 48);
+
+        TextView title = new TextView(this);
+        title.setText("Confirm Password");
+        title.setTextSize(22);
+        title.setTextColor(0xFF003D82);
+        title.setTypeface(null, Typeface.BOLD);
+        title.setGravity(Gravity.CENTER);
+        layout.addView(title);
+
+        TextView label = new TextView(this);
+        label.setText("Current Password");
+        label.setTextColor(0xFF1565C0);
+        label.setTypeface(null, Typeface.BOLD);
+
+        LinearLayout.LayoutParams labelParams =
+                new LinearLayout.LayoutParams(
+                        LinearLayout.LayoutParams.WRAP_CONTENT,
+                        LinearLayout.LayoutParams.WRAP_CONTENT);
+        labelParams.setMargins(0, 24, 0, 8);
+        label.setLayoutParams(labelParams);
+        layout.addView(label);
+
+        EditText etPassword = new EditText(this);
+        etPassword.setHint("Enter current password");
+        etPassword.setTextSize(14);
+        etPassword.setInputType(
+                InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_VARIATION_PASSWORD);
+        etPassword.setBackground(getResources().getDrawable(
+                R.drawable.input_border_top_bottom, null));
+        etPassword.setPadding(24, 0, 24, 0);
+
+        LinearLayout.LayoutParams inputParams =
+                new LinearLayout.LayoutParams(
+                        LinearLayout.LayoutParams.MATCH_PARENT,
+                        120);
+        etPassword.setLayoutParams(inputParams);
+        layout.addView(etPassword);
+
+        LinearLayout btnRow = new LinearLayout(this);
+        btnRow.setOrientation(LinearLayout.HORIZONTAL);
+        btnRow.setGravity(Gravity.END);
+
+        LinearLayout.LayoutParams btnRowParams =
+                new LinearLayout.LayoutParams(
+                        LinearLayout.LayoutParams.MATCH_PARENT,
+                        LinearLayout.LayoutParams.WRAP_CONTENT);
+        btnRowParams.setMargins(0, 32, 0, 0);
+        btnRow.setLayoutParams(btnRowParams);
+
+        TextView btnCancel = new TextView(this);
+        btnCancel.setText("Cancel");
+        btnCancel.setTextColor(0xFF1A56DB);
+        btnCancel.setTextSize(14);
+        btnCancel.setTypeface(null, Typeface.BOLD);
+        btnCancel.setPadding(24, 20, 24, 20);
+
+        TextView btnOk = new TextView(this);
+        btnOk.setText("OK");
+        btnOk.setTextColor(0xFFFFFFFF);
+        btnOk.setTextSize(14);
+        btnOk.setTypeface(null, Typeface.BOLD);
+        btnOk.setBackgroundResource(R.drawable.btn_blue_rounded);
+        btnOk.setPadding(48, 20, 48, 20);
+
+        LinearLayout.LayoutParams okParams =
+                new LinearLayout.LayoutParams(
+                        LinearLayout.LayoutParams.WRAP_CONTENT,
+                        LinearLayout.LayoutParams.WRAP_CONTENT);
+        okParams.setMargins(16, 0, 0, 0);
+        btnOk.setLayoutParams(okParams);
+
+        btnRow.addView(btnCancel);
+        btnRow.addView(btnOk);
+        layout.addView(btnRow);
+
+        AlertDialog passwordDialog = new AlertDialog.Builder(this)
+                .setView(layout)
+                .create();
+
+        btnCancel.setOnClickListener(v -> passwordDialog.dismiss());
+
+        btnOk.setOnClickListener(v -> {
+            String password = etPassword.getText().toString().trim();
+
+            if (password.isEmpty()) {
+                etPassword.setError("Enter current password");
+                return;
+            }
+
+            AuthCredential credential =
+                    EmailAuthProvider.getCredential(oldEmail, password);
+
+            currentUser.reauthenticate(credential)
+                    .addOnCompleteListener(authTask -> {
+
+                        if (authTask.isSuccessful()) {
+
+                            currentUser.verifyBeforeUpdateEmail(newEmail)
+                                    .addOnCompleteListener(task -> {
+
+                                        if (task.isSuccessful()) {
+
+                                            Toast.makeText(
+                                                    ProfileActivity.this,
+                                                    "Verification link sent. Please verify your new email and login again.",
+                                                    Toast.LENGTH_LONG
+                                            ).show();
+
+                                            passwordDialog.dismiss();
+
+                                            auth.signOut();
+
+                                            Intent intent = new Intent(ProfileActivity.this, LoginActivity.class);
+                                            intent.setFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TASK);
+                                            startActivity(intent);
+                                            finish();
+
+                                        } else {
+                                            Toast.makeText(
+                                                    ProfileActivity.this,
+                                                    task.getException() != null
+                                                            ? task.getException().getMessage()
+                                                            : "Email update failed",
+                                                    Toast.LENGTH_LONG
+                                            ).show();
+                                        }
+                                    });
+
+                        } else {
+                            etPassword.setError("Incorrect password");
+                            Toast.makeText(
+                                    ProfileActivity.this,
+                                    "Current password is incorrect",
+                                    Toast.LENGTH_SHORT
+                            ).show();
+                        }
+                    });
+        });
+
+        passwordDialog.show();
+
+        if (passwordDialog.getWindow() != null) {
+            passwordDialog.getWindow().setBackgroundDrawableResource(android.R.color.transparent);
+
+            android.view.WindowManager.LayoutParams params =
+                    passwordDialog.getWindow().getAttributes();
+
+            float density = getResources().getDisplayMetrics().density;
+            params.width = (int) (312 * density);
+
+            passwordDialog.getWindow().setAttributes(params);
         }
     }
 
